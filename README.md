@@ -3,13 +3,13 @@
 > 基于 LangGraph + FastAPI 构建的企业级知识库问答平台。上传 PDF / Markdown 文档，系统自动完成解析、图片理解、语义切分、向量化入库；提问时并行检索 + RRF 融合 + 重排序，大模型流式生成精准答案。
 
 <p align="center">
-  <img src="file/智档通上传界面.png" width="45%" alt="文档进料界面" />
-  <img src="file/智档通回答界面.png" width="45%" alt="智能问答界面" />
+  <img src="https://www.helloimg.com/i/2026/08/06/6a746c862f7f8.png" width="45%" alt="文档进料界面" />
+  <img src="https://www.helloimg.com/i/2026/08/06/6a746c8123993.png" width="45%" alt="智能问答界面" />
 </p>
 
 <p align="center">
-  <img src="file/智档通上传成功.png" width="45%" alt="文档上传成功" />
-<img src="file/智档通问题回答.png" width="45%" alt="文档上传处理中" />
+  <img src="https://www.helloimg.com/i/2026/08/06/6a746c8ab56a9.png" width="45%" alt="文档上传成功" />
+<img src="https://www.helloimg.com/i/2026/08/06/6a746c9394c70.png" width="45%" alt="文档上传处理中" />
 
 </p>
 
@@ -79,8 +79,9 @@ flowchart TD
 上传多文档时，系统并行处理，实时显示每份文件的解析进度：
 
 <p align="center">
-  <img src="file/智档通多文档上传.png" width="70%" alt="多文档上传处理" />
+  <img src="https://www.helloimg.com/i/2026/08/06/6a746c89cc4a8.png" width="70%" alt="多文档上传处理" />
 </p>
+
 
 ## 问答流程
 
@@ -95,8 +96,9 @@ flowchart TD
 - 流式输出：逐 token 推送，带阶段进度和打字机效果
 
 <p align="center">
-  <img src="file/智档通问题回答.png" width="70%" alt="多文档上传处理" />
+  <img src="https://www.helloimg.com/i/2026/08/06/6a746c9394c70.png" width="70%" alt="多文档上传处理" />
 </p>
+
 
 ## 快速开始
 
