@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <title>智档通知识库</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- 轻量 Markdown 渲染器（加载失败时代码自动回退纯文本） -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+
+  <style>
+    /* ============================================================
+       「墨·纸」设计体系 —— 暖白纸 + 暖墨气泡 + 钴蓝
+       扁平 · 发丝级 1px 边框 · 编辑式排版 · 零渐变 · 零 emoji
+       ============================================================ */
+    :root{
+      --paper:#F6F5F1; --surface:#FFFFFF;
+      --ink:#1C1917; --ink-soft:#57534E; --line:#E4E0D8;
+      --accent:#1D4ED8; --accent-ink:#FFFFFF;
+      --user-bubble:#292524; --user-ink:#F5F5F4; --bot-bubble:#FFFFFF;
+      --st-processing:#B45309; --st-done:#047857; --st-fail:#B91C1C;
+
+      --accent-hover:#1A44BF;
+      --paper-active:#EFECE6;
+
+      --radius-app:14px;
+      --radius-bubble:12px;
+      --radius-ctl:10px;
+
+      --font-brand:"Space Grotesk","Inter","Microsoft YaHei",system-ui,sans-serif;
+      --font-sans:"Inter","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+      --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+
+      --shadow-soft:0 1px 2px rgba(28,25,23,.05), 0 10px 30px rgba(28,25,23,.05);
+
+      --ease-out:cubic-bezier(.16,1,.3,1);
+      --ease-spring:cubic-bezier(.34,1.56,.64,1);
+      --dur-fast:.16s; --dur:.26s; --dur-slow:.45s;
+    }
+
+    /* ---------- 入场 / 微交互关键帧 ---------- */
+    @keyframes msgIn{
+      from{ opacity:0; transform:translateY(10px) scale(.99); }
+      to{ opacity:1; transform:translateY(0) scale(1); }
+    }
+    @keyframes blink{ 50%{ opacity:0; } }
+    @keyframes shimmerBg{ 100%{ background-position:200% 0; } }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:var(--font-sans);
+      background:var(--paper);
+      color:var(--ink);
+      min-height:100vh;
+      min-height:100dvh;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      padding:20px;
+      -webkit-font-smoothing:antialiased;
+      text-rendering:optimizeLegibility;
+    }
+
+    .app{
+      width:100%;
+      max-width:960px;
+      height:min(860px, 92vh);
+      height:min(860px, 92dvh);
+      background:var(--surface);
+      border:1px solid var(--line);
+      border-radius:var(--radius-app);
+      box-shadow:var(--shadow-soft);
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+    }
+
+    /* ---------- 顶栏（编辑式） ---------- */
+    .topbar{
+      display:flex;
+      align-items:center;
+      gap:14px;
+      padding:14px 18px;
+      border-bottom:1px solid var(--line);
+      background:var(--surface);
+    }
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      flex:1 1 auto;
+      min-width:0;
+    }
+    .logo{
+      width:38px;height:38px;
+      flex:0 0 auto;
+      border-radius:10px;
+      background:var(--ink);
+      color:var(--paper);
+      display:flex;align-items:center;justify-content:center;
+    }
+    .logo svg{width:20px;height:20px;display:block}
+    .title{
+      display:flex;
+      flex-direction:column;
+      line-height:1.18;
+      min-width:0;
+    }
+    .title .kicker{
+      font-family:var(--font-mono);
+      font-size:10px;
+      font-weight:500;
+      letter-spacing:.18em;
+      text-transform:uppercase;
+      color:var(--ink-soft);
+      margin-bottom:2px;
+    }
+    .title strong{
+      font-family:var(--font-brand);
+      font-weight:600;
+      font-size:16px;
+      letter-spacing:.005em;
+      color:var(--ink);
+      white-space:nowrap;
+    }
+    #subTitle{
+      font-size:12px;
+      color:var(--ink-soft);
+      margin-top:2px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    .top-actions{
+      flex:0 0 auto;
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+
+    /* 流式开关 —— 自定义 pill 式 switch */
+    .switch{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      font-family:var(--font-mono);
+      font-size:11px;
+      letter-spacing:.02em;
+      color:var(--ink-soft);
+      cursor:pointer;
+      user-select:none;
+    }
+    #streamToggle{
+      appearance:none;-webkit-appearance:none;
+      margin:0;
+      width:34px;height:18px;
+      border-radius:999px;
+      background:var(--line);
+      border:1px solid var(--line);
+      position:relative;
+      cursor:pointer;
+      flex:0 0 auto;
+      transition:background .18s ease, border-color .18s ease;
+    }
+    #streamToggle::after{
+      content:"";
+      position:absolute;top:1px;left:1px;
+      width:14px;height:14px;border-radius:50%;
+      background:var(--surface);
+      box-shadow:0 1px 2px rgba(28,25,23,.28);
+      transition:transform .18s ease;
+    }
+    #streamToggle:checked{background:var(--accent);border-color:var(--accent)}
+    #streamToggle:checked::after{transform:translateX(16px)}
+    #streamToggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+    /* API 状态徽章 —— 极简 mono */
+    .pill{
+      font-family:var(--font-mono);
+      font-size:11px;
+      letter-spacing:.02em;
+      font-variant-numeric:tabular-nums;
+      color:var(--ink-soft);
+      border:1px solid var(--line);
+      padding:6px 11px 6px 22px;
+      border-radius:999px;
+      background:var(--surface);
+      position:relative;
+      white-space:nowrap;
+    }
+    .pill::before{
+      content:"";
+      position:absolute;left:9px;top:50%;transform:translateY(-50%);
+      width:7px;height:7px;border-radius:50%;
+      background:var(--ink-soft);
+    }
+
+    /* 清空对话 —— 幽灵按钮 */
+    .btn{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      border:1px solid var(--line);
+      background:var(--surface);
+      color:var(--ink);
+      padding:7px 12px;
+      border-radius:var(--radius-ctl);
+      font-family:var(--font-sans);
+      font-size:12px;
+      cursor:pointer;
+      transition:background .15s ease, border-color .15s ease;
+    }
+    .btn svg{width:14px;height:14px;flex:0 0 auto}
+    .btn:hover{background:var(--paper);border-color:var(--ink-soft)}
+    .btn:active{background:var(--paper-active)}
+    .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .btn:disabled{opacity:.55;cursor:not-allowed}
+
+    /* ---------- 会话区 ---------- */
+    .chat{
+      flex:1;
+      overflow:auto;
+      padding:20px 18px 14px;
+      background:var(--paper);
+      scroll-behavior:smooth;
+    }
+    .chat::-webkit-scrollbar{width:10px}
+    .chat::-webkit-scrollbar-thumb{
+      background:var(--line);
+      border-radius:999px;
+      border:3px solid var(--paper);
+    }
+    .chat::-webkit-scrollbar-track{background:transparent}
+
+    .dayline{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      color:var(--ink-soft);
+      font-family:var(--font-mono);
+      font-size:11px;
+      letter-spacing:.16em;
+      text-transform:uppercase;
+      margin:2px 0 18px;
+    }
+    .dayline::before,.dayline::after{
+      content:"";
+      flex:1;
+      height:1px;
+      background:var(--line);
+    }
+
+    .msg{
+      display:flex;
+      gap:12px;
+      margin:14px 0;
+      align-items:flex-end;
+      animation:msgIn .42s var(--ease-out) both;
+    }
+    .msg.user{justify-content:flex-end}
+    /* 关键：只让“消息内容容器”(排除头像)在 flex 中可伸缩，避免被压到“1 个字宽”导致竖排换行 */
+    .msg > div:not(.avatar){
+      flex:1;
+      min-width:0;
+    }
+    .msg.user > div:not(.avatar){
+      display:flex;
+      flex-direction:column;
+      align-items:flex-end;
+    }
+
+    .avatar{
+      width:36px;height:36px;
+      flex:0 0 auto;
+      border-radius:10px;
+      border:1px solid var(--line);
+      background:var(--surface);
+      color:var(--ink);
+      display:flex;align-items:center;justify-content:center;
+      font-family:var(--font-mono);
+      font-size:13px;font-weight:600;
+      overflow:hidden;
+    }
+    /* 机器人头像 —— 暖墨「印章」，4 个汉字自然折为 2×2 */
+    .avatar.bot{
+      border-color:transparent;
+      background:var(--ink);
+      color:var(--paper);
+      font-family:var(--font-sans);
+      font-weight:700;
+      font-size:12px;
+      line-height:1.05;
+      letter-spacing:.5px;
+      text-align:center;
+      padding:4px;
+      word-break:break-word;
+    }
+
+    .bubble{
+      max-width:min(680px, 78%);
+      display:inline-block;
+      border-radius:var(--radius-bubble);
+      border-bottom-left-radius:4px;
+      padding:10px 13px;
+      border:1px solid var(--line);
+      background:var(--bot-bubble);
+      color:var(--ink);
+      position:relative;
+      line-height:1.6;
+      font-size:14.5px;
+      white-space:pre-wrap;
+      overflow-wrap:break-word;
+    }
+    .msg.user .bubble{
+      background:var(--user-bubble);
+      color:var(--user-ink);
+      border-color:transparent;
+      border-bottom-left-radius:var(--radius-bubble);
+      border-bottom-right-radius:4px;
+    }
+
+    .meta{
+      font-family:var(--font-mono);
+      font-size:10.5px;
+      letter-spacing:.04em;
+      font-variant-numeric:tabular-nums;
+      color:var(--ink-soft);
+      margin-top:6px;
+    }
+    /* 时间戳始终位于纸底之上，保证可读（覆盖旧的浅色规则） */
+    .msg.user .meta{color:var(--ink-soft)}
+
+    /* ---------- 阶段进度 ---------- */
+    details.progress{
+      margin-top:10px;
+      border:1px dashed var(--line);
+      border-radius:8px;
+      padding:8px 10px;
+      background:var(--paper);
+      font-family:var(--font-mono);
+    }
+    details.progress summary{
+      cursor:pointer;
+      user-select:none;
+      color:var(--ink-soft);
+      font-size:11.5px;
+      letter-spacing:.02em;
+      list-style:none;
+      display:flex;
+      align-items:center;
+      gap:6px;
+    }
+    details.progress summary::-webkit-details-marker{display:none}
+    details.progress summary::before{
+      content:"\203A"; /* › */
+      display:inline-block;
+      color:var(--ink-soft);
+      transition:transform .15s ease;
+    }
+    details.progress[open] summary::before{transform:rotate(90deg)}
+    details.progress summary:focus-visible{
+      outline:2px solid var(--accent);
+      outline-offset:2px;
+      border-radius:4px;
+    }
+    .progress ul{
+      margin:8px 0 0;
+      padding:0 0 0 2px;
+      list-style:none;
+    }
+    .progress li{
+      margin:5px 0;
+      font-size:11.5px;
+      line-height:1.5;
+      color:var(--ink-soft);
+      font-variant-numeric:tabular-nums;
+      white-space:pre-wrap;
+      overflow-wrap:break-word;
+    }
+
+    /* ---------- 答案图片 ---------- */
+    .answer-text{
+      white-space:pre-wrap;
+      overflow-wrap:break-word;
+    }
+    /* Markdown 渲染后：取消 pre-wrap（交给块级元素排版） */
+    .answer-text.md{ white-space:normal; }
+    .answer-text.md > *:first-child{ margin-top:0; }
+    .answer-text.md > *:last-child{ margin-bottom:0; }
+    .answer-text.md p{ margin:.5em 0; line-height:1.7; }
+    .answer-text.md h1,.answer-text.md h2,.answer-text.md h3{
+      margin:.9em 0 .4em; line-height:1.35; font-weight:600;
+      font-family:var(--font-brand);
+    }
+    .answer-text.md h1{ font-size:1.3em; }
+    .answer-text.md h2{ font-size:1.18em; }
+    .answer-text.md h3{ font-size:1.06em; }
+    .answer-text.md ul,.answer-text.md ol{ margin:.5em 0; padding-left:1.4em; }
+    .answer-text.md li{ margin:.3em 0; line-height:1.65; }
+    .answer-text.md li::marker{ color:var(--ink-soft); }
+    .answer-text.md strong{ font-weight:600; color:var(--ink); }
+    .answer-text.md code{
+      font-family:var(--font-mono); font-size:.9em;
+      background:var(--paper); border:1px solid var(--line);
+      border-radius:5px; padding:1px 5px;
+    }
+    .answer-text.md pre{
+      background:var(--paper); border:1px solid var(--line);
+      border-radius:8px; padding:12px 14px; overflow-x:auto; margin:.6em 0;
+    }
+    .answer-text.md pre code{ background:none; border:0; padding:0; }
+    .answer-text.md blockquote{
+      margin:.6em 0; padding:.2em 0 .2em 12px;
+      border-left:3px solid var(--line); color:var(--ink-soft);
+    }
+    .answer-text.md a{ color:var(--accent); text-decoration:none; }
+    .answer-text.md a:hover{ text-decoration:underline; }
+    .answer-text.md table{ border-collapse:collapse; margin:.6em 0; font-size:.95em; }
+    .answer-text.md th,.answer-text.md td{ border:1px solid var(--line); padding:6px 10px; }
+    .answer-text.md th{ background:var(--paper); font-weight:600; }
+
+    /* 参考图片：仿豆包缩略图 —— 小图横排，点开看大图 */
+    .answer-images{
+      margin-top:14px;
+      padding-top:12px;
+      border-top:1px dashed var(--line);
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+    }
+    .answer-images::before{
+      content:"参考图片";
+      flex-basis:100%;
+      font-family:var(--font-mono);
+      font-size:10.5px;
+      letter-spacing:.08em;
+      color:var(--ink-soft);
+      margin-bottom:2px;
+    }
+    .answer-images a.thumb{
+      display:block;
+      width:84px; height:84px;
+      border-radius:8px;
+      border:1px solid var(--line);
+      overflow:hidden;
+      background:var(--paper);
+      cursor:zoom-in;
+      transition:transform var(--dur,.2s) ease, box-shadow var(--dur,.2s) ease, border-color var(--dur,.2s) ease;
+    }
+    .answer-images a.thumb:hover{
+      transform:translateY(-2px) scale(1.03);
+      box-shadow:0 6px 16px rgba(28,25,23,.14);
+      border-color:var(--ink-soft);
+    }
+    .answer-images a.thumb:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+    .answer-images img{
+      display:block;
+      width:100%; height:100%;
+      object-fit:cover;
+    }
+
+    /* ---------- 输入中动画 ---------- */
+    .typing{
+      display:inline-flex;
+      gap:5px;
+      align-items:center;
+      padding:2px 0;
+    }
+    .dot{
+      width:6px;height:6px;border-radius:50%;
+      background:var(--ink-soft);
+      animation:bounce 1.2s infinite ease-in-out;
+    }
+    .dot:nth-child(2){animation-delay:.15s}
+    .dot:nth-child(3){animation-delay:.3s}
+    @keyframes bounce{
+      0%,80%,100%{transform:translateY(0);opacity:.45}
+      40%{transform:translateY(-4px);opacity:1}
+    }
+
+    /* ---------- 输入区 ---------- */
+    .composer{
+      border-top:1px solid var(--line);
+      padding:14px 16px;
+      display:flex;
+      gap:12px;
+      align-items:flex-end;
+      background:var(--surface);
+    }
+    textarea{
+      flex:1;
+      resize:none;
+      min-height:46px;
+      max-height:150px;
+      padding:11px 13px;
+      border-radius:var(--radius-ctl);
+      border:1px solid var(--line);
+      background:var(--surface);
+      color:var(--ink);
+      outline:none;
+      font-family:var(--font-sans);
+      font-size:14.5px;
+      line-height:1.5;
+      transition:border-color .15s ease, box-shadow .15s ease;
+    }
+    textarea::placeholder{color:var(--ink-soft);opacity:.75}
+    textarea:focus{
+      border-color:var(--accent);
+      box-shadow:0 0 0 3px rgba(29,78,216,.14);
+    }
+
+    .send{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:7px;
+      min-width:92px;
+      height:46px;
+      padding:0 16px;
+      border:1px solid var(--accent);
+      border-radius:var(--radius-ctl);
+      cursor:pointer;
+      font-family:var(--font-sans);
+      font-size:14px;
+      font-weight:600;
+      color:var(--accent-ink);
+      background:var(--accent);
+      transition:background .15s ease, transform .06s ease;
+    }
+    .send svg{width:16px;height:16px;flex:0 0 auto}
+    .send:hover{background:var(--accent-hover)}
+    .send:active{transform:translateY(1px) scale(.97)}
+    .send:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .send:disabled{opacity:.55;cursor:not-allowed}
+    .send:disabled:active{transform:none}
+
+    /* 流式打字光标 —— 跟在增量文本末尾闪烁 */
+    .stream-caret::after{
+      content:"";
+      display:inline-block;
+      width:2px; height:1.05em;
+      margin-left:2px;
+      vertical-align:-2px;
+      background:var(--accent);
+      border-radius:1px;
+      animation:blink 1s step-end infinite;
+    }
+
+    .hint{
+      padding:0 16px 14px;
+      color:var(--ink-soft);
+      font-size:11.5px;
+      background:var(--surface);
+      font-family:var(--font-sans);
+    }
+    .kbd{
+      font-family:var(--font-mono);
+      border:1px solid var(--line);
+      padding:1px 6px;
+      border-radius:5px;
+      background:var(--paper);
+      color:var(--ink);
+      font-size:11px;
+    }
+
+    /* ---------- 响应式 ---------- */
+    @media (max-width:640px){
+      body{padding:0;align-items:stretch}
+      .app{
+        height:100vh;
+        height:100dvh;
+        max-width:100%;
+        border-radius:0;
+        border-left:none;border-right:none;border-top:none;
+      }
+      .topbar{padding:12px 14px;gap:10px}
+      .title .kicker{display:none}
+      .switch span{display:none}
+      .chat{padding:16px 12px 10px}
+      .bubble{max-width:86%;font-size:14px}
+      .composer{padding:12px}
+      .send{min-width:48px;padding:0 12px}
+      .send .send-label{display:none}
+    }
+
+    /* ---------- 降低动态效果 ---------- */
+    @media (prefers-reduced-motion: reduce){
+      *,*::before,*::after{
+        animation-duration:.001ms !important;
+        animation-iteration-count:1 !important;
+        transition-duration:.001ms !important;
+        scroll-behavior:auto !important;
+      }
+      .msg{ animation:none !important; opacity:1 !important; transform:none !important; }
+      .stream-caret::after{ animation:none !important; }
+      .answer-images a.thumb:hover{ transform:none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 6c-1.6-1.1-3.7-1.7-5.7-1.7-1 0-2 .15-2.8.43V18c.8-.28 1.8-.43 2.8-.43 2 0 4.1.6 5.7 1.7"/>
+            <path d="M12 6c1.6-1.1 3.7-1.7 5.7-1.7 1 0 2 .15 2.8.43V18c-.8-.28-1.8-.43-2.8-.43-2 0-4.1.6-5.7 1.7"/>
+            <path d="M12 6v12"/>
+          </svg>
+        </div>
+        <div class="title">
+          <span class="kicker">Knowledge Base</span>
+          <strong>智档通知识库</strong>
+          <span id="subTitle">在线 · 可查询知识库与联网信息</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <label class="switch">
+          <input type="checkbox" id="streamToggle" checked>
+          <span>流式输出</span>
+        </label>
+        <span class="pill" id="apiPill">API: 未连接</span>
+        <button class="btn" id="btnClear" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 7h16"/>
+            <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/>
+            <path d="M6.5 7l.8 12.1A1.5 1.5 0 0 0 8.8 20.5h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7"/>
+            <path d="M10 11v5M14 11v5"/>
+          </svg>
+          <span>清空对话</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="chat" id="chat">
+      <div class="dayline">今天</div>
+      <div class="msg bot">
+        <div class="avatar bot">智档通</div>
+        <div>
+          <div class="bubble">你好，我是智档通知识库客服。你可以直接提问，我会在“阶段进度”里展示处理过程。</div>
+          <div class="meta">提示：可以问“如何使用万用表测量电压？”</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer">
+      <textarea id="input" placeholder="请输入问题（Enter 发送，Shift+Enter 换行）"></textarea>
+      <button class="send" id="send" type="button" aria-label="发送">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 3 10.5 13.5"/>
+          <path d="M21 3 14.5 21a.55.55 0 0 1-1.03.06L10.5 13.5 3.44 10.5a.55.55 0 0 1 .06-1.03z"/>
+        </svg>
+        <span class="send-label">发送</span>
+      </button>
+    </div>
+    <div class="hint">快捷键：<span class="kbd">Enter</span> 发送，<span class="kbd">Shift</span> + <span class="kbd">Enter</span> 换行</div>
+  </div>
+
+  <script>
+    // 默认同源；如你把页面单独打开（file://），可改成 http://127.0.0.1:8001
+    const API_BASE = `${location.protocol}//${location.host}`.includes('http') ? `${location.protocol}//${location.host}` : 'http://127.0.0.1:8001';
+    const chatEl = document.getElementById('chat');
+    const inputEl = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+    const apiPill = document.getElementById('apiPill');
+    const btnClear = document.getElementById('btnClear');
+    const streamToggle = document.getElementById('streamToggle');
+
+    // Session ID Logic
+    let sessionId = localStorage.getItem('kb_session_id');
+    if (!sessionId) {
+      sessionId = 'sess-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem('kb_session_id', sessionId);
+    }
+
+    function scrollToBottom(){
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+    function nowTime(){
+      const d = new Date();
+      return d.toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+    }
+    function formatTime(ts){
+      if(!ts) return nowTime();
+      const d = new Date(Number(ts) * 1000);
+      if(Number.isNaN(d.getTime())) return nowTime();
+      return d.toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+    }
+    function escapeHtml(str){
+      return String(str)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'","&#039;");
+    }
+
+    function isImageUrl(url){
+      // 增加宽松度，有些 url 可能后面跟了奇怪的参数
+      // 只要包含 .jpg .png 等扩展名，且后面是 ? # 或 结束，或者被某些标点截断前
+      // 简单判断：路径部分以图片后缀结尾
+      try {
+        const u = new URL(url);
+        return /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(u.pathname);
+      } catch (e) {
+        // 如果 new URL 失败（比如相对路径或非法字符），退回正则匹配
+        return /\.(png|jpe?g|gif|webp|bmp|svg)(\?|#|$)/i.test(url || '');
+      }
+    }
+
+    function normalizeUrl(rawUrl){
+      const s = String(rawUrl || '').trim();
+      if(!s) return '';
+      // 尽量保留原始 URL，但把空格编码，避免 img src 失败
+      return s.replace(/\s/g, '%20');
+    }
+
+    function dedupeKeepOrder(arr){
+      const seen = new Set();
+      const out = [];
+      for(const x of (Array.isArray(arr) ? arr : [])){
+        const v = String(x || '');
+        if(!v) continue;
+        if(seen.has(v)) continue;
+        seen.add(v);
+        out.push(v);
+      }
+      return out;
+    }
+
+    function extractUrlsLoose(text){
+      const s = String(text || '');
+      // 简单正则提取：匹配 http/https 开头，直到遇到空白字符
+      // [^\s] 包含中文、特殊符号等，直到遇到换行或空格
+      const regex = /(https?:\/\/[^\s]+)/g;
+      const matches = s.match(regex) || [];
+      const urls = [];
+
+      // 去除首尾标点
+      const trimTailPunct = (u) => String(u || '').replace(/[)\]}'">，。,;；\]】）＞]+$/g, '');
+      const trimHeadPunct = (u) => String(u || '').replace(/^[<([{'"]+|^[＜（【\[]+/g, '');
+
+      for(const m of matches){
+        let u = trimHeadPunct(trimTailPunct(m));
+        // 简单清洗可能混入的结尾
+        if(u) urls.push(u);
+      }
+      return dedupeKeepOrder(urls);
+    }
+
+    function parseImagesFromTextLoosely(text){
+      const urls = extractUrlsLoose(text).filter(isImageUrl);
+      return dedupeKeepOrder(urls);
+    }
+
+    function findLastImageMarkerIndex(raw){
+      const s = String(raw || '');
+      // 支持多种写法：【图片】、【 图片 】、[图片]、[ 图片 ]
+      const re = /【\s*图片\s*】|\[\s*图片\s*\]/g;
+      let m;
+      let lastIdx = -1;
+      let lastLen = 0;
+      while((m = re.exec(s)) !== null){
+        lastIdx = m.index;
+        lastLen = m[0].length;
+      }
+      return { idx: lastIdx, len: lastLen };
+    }
+
+    function parseAnswerAndImages(text){
+      const raw = String(text || '');
+      const { idx, len } = findLastImageMarkerIndex(raw);
+      if(idx === -1) return { text: raw, images: [] };
+
+      const before = raw.slice(0, idx).trimEnd();
+      const after = raw.slice(idx + len).trim();
+      const urls = [];
+
+      // 优先按“每行一个 URL”的方式解析，允许 URL 中包含空格
+      const lines = after.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      for(const line of lines){
+        if(line.startsWith('http://') || line.startsWith('https://')){
+          urls.push(line);
+        }else{
+          // 兼容同一行包含多个 URL 的情况
+          const matches = extractUrlsLoose(line);
+          for(const u of matches){
+            urls.push(u);
+          }
+        }
+      }
+
+      // 去重保序 + 过滤图片链接
+      const seen = new Set();
+      const images = [];
+      for(const u of urls){
+        const normalized = normalizeUrl(u);
+        if(!isImageUrl(normalized)) continue;
+        if(seen.has(normalized)) continue;
+        seen.add(normalized);
+        images.push(normalized);
+      }
+      return { text: before, images };
+    }
+
+    function shouldShowImagesByAnswer(answerText){
+      const t = String(answerText || '');
+      // 常见“需要看图/见图/如下图”的表述
+      const keywords = [
+        '如图', '如下图', '见图', '见下图', '下图', '上图',
+        '图片', '示意图', '结构图', '外观', '接线图', '电路图', '原理图', '安装图', '尺寸图', '截图'
+      ];
+      return keywords.some(k => t.includes(k));
+    }
+
+    function renderAnswerWithImages(containerEl, answerText, candidateImageUrls){
+      const { text, images: imagesFromBlock } = parseAnswerAndImages(answerText);
+      const candidates = Array.isArray(candidateImageUrls)
+        ? candidateImageUrls.map(normalizeUrl).filter(isImageUrl)
+        : [];
+      const hasBlockImages = imagesFromBlock && imagesFromBlock.length > 0;
+
+      // 使用宽松提取
+      const looseImages = extractUrlsLoose(answerText).map(normalizeUrl).filter(isImageUrl);
+
+      // 优先级：Block 显式标记 > 后端候选 > 文本宽松提取（并集去重）
+      const allImages = new Set([
+          ...(hasBlockImages ? imagesFromBlock : []),
+          ...candidates,
+          ...looseImages
+      ]);
+      const images = Array.from(allImages);
+
+      // 清理正文：去掉残留在文字里的图片 URL / markdown 图片语法 / 【图片】标记，避免乱码尾巴
+      let cleanText = String(text || '');
+      cleanText = cleanText
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')            // markdown 图片 ![](...)
+        .replace(/https?:\/\/\S+\.(?:png|jpe?g|gif|webp|bmp|svg)\S*/gi, '') // 裸图片 URL
+        .replace(/【\s*图片\s*】|\[\s*图片\s*\]/g, '')     // 图片标记
+        .replace(/^[`"'\s、，,。.\]】）)>]+$/gm, '')       // 行内残余标点
+        .replace(/\n{3,}/g, '\n\n')                       // 多余空行
+        .trim();
+
+      containerEl.textContent = '';
+      containerEl.className = 'answer';  // 清除流式遗留的 stream-caret 等类
+
+      const textEl = document.createElement('div');
+      textEl.className = 'answer-text';
+      if(cleanText.length > 0){
+        // 用 marked 渲染 Markdown；库未加载则回退纯文本
+        if(window.marked && typeof window.marked.parse === 'function'){
+          try{
+            textEl.classList.add('md');
+            textEl.innerHTML = window.marked.parse(cleanText, { breaks:true, gfm:true });
+            // 渲染出的图片也做缩略图化，避免大图混入正文
+            textEl.querySelectorAll('img').forEach(im => {
+              const src = im.getAttribute('src') || '';
+              if(src && !images.includes(src)) images.push(normalizeUrl(src));
+              im.remove();
+            });
+          }catch(_){
+            textEl.classList.remove('md');
+            textEl.textContent = cleanText;
+          }
+        }else{
+          textEl.textContent = cleanText;
+        }
+      }else if(images.length === 0){
+        textEl.textContent = '（已完成，但未返回答案）';
+      }
+      containerEl.appendChild(textEl);
+
+      if(images && images.length > 0){
+        const imgWrap = document.createElement('div');
+        imgWrap.className = 'answer-images';
+        for(const url of images){
+          const safeUrl = normalizeUrl(url);
+          // 缩略图：链接包住小图，点击新窗口看大图（仿豆包）
+          const link = document.createElement('a');
+          link.className = 'thumb';
+          link.href = safeUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.title = '点击查看大图';
+
+          const img = document.createElement('img');
+          img.loading = 'lazy';
+          img.src = safeUrl;
+          img.alt = '参考图片';
+          img.referrerPolicy = 'no-referrer';
+          img.addEventListener('error', () => { link.style.display = 'none'; });
+          link.appendChild(img);
+          imgWrap.appendChild(link);
+        }
+        containerEl.appendChild(imgWrap);
+      }
+    }
+
+    function addUserMsg(text){
+      const html = `
+        <div class="msg user">
+          <div>
+            <div class="bubble">${escapeHtml(text)}</div>
+            <div class="meta">${nowTime()}</div>
+          </div>
+          <div class="avatar">我</div>
+        </div>
+      `;
+      chatEl.insertAdjacentHTML('beforeend', html);
+      scrollToBottom();
+    }
+
+    function addUserMsgWithTime(text, ts){
+      const html = `
+        <div class="msg user">
+          <div>
+            <div class="bubble">${escapeHtml(text)}</div>
+            <div class="meta">${formatTime(ts)}</div>
+          </div>
+          <div class="avatar">我</div>
+        </div>
+      `;
+      chatEl.insertAdjacentHTML('beforeend', html);
+      scrollToBottom();
+    }
+
+    function addBotMsgWithTime(text, ts, imageUrls){
+      const id = 'bot-his-' + Math.random().toString(36).slice(2);
+      const html = `
+        <div class="msg bot" id="${id}">
+          <div class="avatar bot">智档通</div>
+          <div>
+            <div class="bubble"><div class="answer"></div></div>
+            <div class="meta">${formatTime(ts)}</div>
+          </div>
+        </div>
+      `;
+      chatEl.insertAdjacentHTML('beforeend', html);
+      const el = document.getElementById(id);
+      if(el){
+        const answerEl = el.querySelector('.answer');
+        renderAnswerWithImages(answerEl, text || '', imageUrls || []);
+      }
+      scrollToBottom();
+    }
+
+    function addBotMsgSkeleton(){
+      const id = 'bot-' + Math.random().toString(36).slice(2);
+      const html = `
+        <div class="msg bot" id="${id}">
+          <div class="avatar bot">智档通</div>
+          <div style="min-width: 180px;">
+            <div class="bubble">
+              <span class="typing"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>
+              <details class="progress" open>
+                <summary>阶段进度（等待中）</summary>
+                <ul></ul>
+              </details>
+            </div>
+            <div class="meta">${nowTime()}</div>
+          </div>
+        </div>
+      `;
+      chatEl.insertAdjacentHTML('beforeend', html);
+      scrollToBottom();
+      return document.getElementById(id);
+    }
+
+    function renderProgress(botMsgEl, doneList, runningList, status){
+      const details = botMsgEl.querySelector('details.progress');
+      const summary = details.querySelector('summary');
+      const ul = details.querySelector('ul');
+      const done = Array.isArray(doneList) ? doneList : [];
+      const running = Array.isArray(runningList) ? runningList : [];
+      const totalDone = done.length;
+      const totalRun = running.length;
+
+      const statusMap = {
+        'processing': '处理中',
+        'completed': '已完成',
+        'failed': '失败',
+        'pending': '等待中',
+      };
+      const displayStatus = statusMap[status] || status || 'unknown';
+
+      summary.textContent = `阶段进度（已完成${totalDone}，进行中${totalRun}，状态：${displayStatus}）`;
+
+      const lines = [
+        ...done.map(x => `[done] ${x}`),
+        ...running.map(x => `[..] ${x}`)
+      ];
+      ul.innerHTML = '';
+      if(lines.length === 0){
+        ul.insertAdjacentHTML('beforeend', '<li>暂无进度</li>');
+      }else{
+        for(const line of lines){
+          ul.insertAdjacentHTML('beforeend', `<li>${escapeHtml(line)}</li>`);
+        }
+      }
+    }
+
+    function finalizeBotAnswer(botMsgEl, answer, error, imageUrls){
+      const bubble = botMsgEl.querySelector('.bubble');
+      const progress = botMsgEl.querySelector('details.progress');
+      const err = (error || '').trim();
+
+      if(err){
+        const progressEl = progress ? progress : null;
+        if(progressEl) {
+            progressEl.remove();
+            progressEl.removeAttribute('open');
+        }
+        bubble.textContent = '';
+        const errEl = document.createElement('div');
+        errEl.className = 'answer';
+        errEl.textContent = `抱歉，本次处理失败：\n${err}`;
+        bubble.appendChild(errEl);
+        if(progressEl) bubble.appendChild(progressEl);
+        return;
+      }
+
+      const progressEl = progress ? progress : null;
+      if(progressEl) {
+        progressEl.remove();
+        progressEl.removeAttribute('open'); // 完成后自动收起
+      }
+      bubble.textContent = '';
+      const answerEl = document.createElement('div');
+      answerEl.className = 'answer';
+      bubble.appendChild(answerEl);
+      renderAnswerWithImages(answerEl, answer || '', imageUrls || []);
+      if(progressEl) bubble.appendChild(progressEl);
+    }
+
+    async function apiHealth(){
+      try{
+        const res = await fetch(`${API_BASE}/health`);
+        if(!res.ok) throw new Error('health not ok');
+        apiPill.textContent = `API: 已连接`;
+      }catch(e){
+        apiPill.textContent = `API: 未连接`;
+      }
+    }
+
+    async function loadHistory(){
+      try{
+        const res = await fetch(`${API_BASE}/history/${sessionId}`);
+        if(!res.ok) return;
+        const data = await res.json();
+        const items = Array.isArray(data.items) ? data.items : [];
+        if(items.length === 0) return;
+        // 保留首条欢迎消息，其余先清空再渲染历史
+        const nodes = Array.from(chatEl.querySelectorAll('.msg'));
+        for(let i=1;i<nodes.length;i++) nodes[i].remove();
+        for(const item of items){
+          if(item.role === 'user'){
+            addUserMsgWithTime(item.text || '', item.ts);
+          }else{
+            addBotMsgWithTime(item.text || '', item.ts, item.image_urls || []);
+          }
+        }
+        scrollToBottom();
+      }catch(_){}
+    }
+
+    async function submitQuery(text){
+      const isStream = streamToggle.checked;
+      const res = await fetch(`${API_BASE}/query`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          query: text,
+          session_id: sessionId,
+          is_stream: isStream
+        })
+      });
+      if(!res.ok){
+        const msg = await res.text();
+        throw new Error(msg || '请求失败');
+      }
+      return await res.json();
+    }
+
+    async function poll(taskId, botMsgEl){
+      const typing = botMsgEl.querySelector('.typing');
+      const interval = setInterval(async () => {
+        try{
+          const res = await fetch(`${API_BASE}/status/${taskId}`);
+          const data = await res.json();
+          renderProgress(botMsgEl, data.done_list, data.running_list, data.status);
+
+          if(data.status === 'completed'){
+            if(typing) typing.remove();
+            finalizeBotAnswer(botMsgEl, data.answer, data.error, data.image_urls || []);
+            clearInterval(interval);
+            sendBtn.disabled = false;
+          }else if(data.status === 'failed'){
+            if(typing) typing.remove();
+            finalizeBotAnswer(botMsgEl, data.answer, data.error || 'failed', data.image_urls || []);
+            clearInterval(interval);
+            sendBtn.disabled = false;
+          }
+        }catch(e){
+          // 轮询错误不立刻终止，让用户稍后重试
+        }
+      }, 1200);
+    }
+
+    async function onSend(){
+      console.log('[perf] A onSend start', performance.now());
+      const text = (inputEl.value || '').trim();
+      if(!text) return;
+      inputEl.value = '';
+      addUserMsg(text);
+      const botMsgEl = addBotMsgSkeleton();
+      sendBtn.disabled = true;
+
+      try{
+        const isStream = streamToggle.checked;
+        console.log('[perf] B submitQuery start', performance.now(), { isStream });
+        const data = await submitQuery(text);
+        console.log('[perf] B submitQuery end', performance.now(), data);
+
+        // 渲染初始状态
+        renderProgress(botMsgEl, [], [], 'pending');
+
+        if (!isStream) {
+          // 非流式：直接拿到结果
+          // data: { session_id, answer, done_list, error, message }
+          renderProgress(botMsgEl, data.done_list || [], [], 'completed');
+          finalizeBotAnswer(botMsgEl, data.answer, data.error, data.image_urls || []);
+          sendBtn.disabled = false;
+          return;
+        }
+
+        // 流式：SSE
+        const { session_id } = data; // 此时 backend 返回 session_id
+
+        const bubble = botMsgEl.querySelector('.bubble');
+        let answerEl = bubble.querySelector('.answer');
+        if(!answerEl){
+          answerEl = document.createElement('div');
+          answerEl.className = 'answer';
+          bubble.insertBefore(answerEl, bubble.firstChild);
+        }
+
+        const es = new EventSource(`${API_BASE}/stream/${session_id}`);
+        console.log('[perf] C EventSource created', performance.now(), { session_id });
+        let rawAnswerText = '';
+
+        es.addEventListener('progress', (e) => {
+          try{
+            const d = JSON.parse(e.data || '{}');
+            renderProgress(botMsgEl, d.done_list, d.running_list, d.status);
+            // 当进度状态已完成时，提前结束“...”等待态
+            if(d && d.status === 'completed'){
+              const typing = botMsgEl.querySelector('.typing');
+              if(typing) typing.remove();
+              // 防止后端未发送 final 导致按钮一直禁用
+              sendBtn.disabled = false;
+            }
+          }catch(_){}
+        });
+
+        es.addEventListener('delta', (e) => {
+          try{
+            const d = JSON.parse(e.data || '{}');
+            const delta = d.delta || '';
+            if(delta){
+              rawAnswerText += delta;
+              // 流式过程中显示纯文本 + 闪烁光标（避免残缺 Markdown 反复重排闪烁）
+              answerEl.className = 'answer-text stream-caret';
+              answerEl.textContent = rawAnswerText;
+              scrollToBottom();
+            }
+          }catch(_){}
+        });
+
+        es.addEventListener('final', (e) => {
+          const typing = botMsgEl.querySelector('.typing');
+          if(typing) typing.remove();
+          // 收起进度条
+          const progress = botMsgEl.querySelector('details.progress');
+          if(progress) progress.removeAttribute('open');
+
+          try{
+            const d = JSON.parse(e.data || '{}');
+            // 流式 delta 可能不包含“【图片】/图片列表”，最终包的 d.answer 才是完整答案；优先使用 d.answer
+            const finalText = (d && typeof d.answer === 'string' && d.answer.trim().length > 0) ? d.answer : (rawAnswerText || answerEl.textContent || '');
+            renderAnswerWithImages(answerEl, finalText, d.image_urls || []);
+          }catch(_){}
+          es.close();
+          sendBtn.disabled = false;
+        });
+
+        es.addEventListener('final_answer', (e) => {
+           // 响应用户的 final_answer 信号，确保图片渲染
+          const typing = botMsgEl.querySelector('.typing');
+          if(typing) typing.remove();
+          const progress = botMsgEl.querySelector('details.progress');
+          if(progress) progress.removeAttribute('open');
+
+          try{
+            const d = JSON.parse(e.data || '{}');
+            const finalText = (d && typeof d.answer === 'string' && d.answer.trim().length > 0) ? d.answer : (rawAnswerText || answerEl.textContent || '');
+            renderAnswerWithImages(answerEl, finalText, d.image_urls || []);
+          }catch(_){}
+          es.close();
+          sendBtn.disabled = false;
+        });
+
+        es.addEventListener('error', (e) => {
+          const typing = botMsgEl.querySelector('.typing');
+          if(typing) typing.remove();
+          // 收起进度条
+          const progress = botMsgEl.querySelector('details.progress');
+          if(progress) progress.removeAttribute('open');
+
+          try{
+            const msg = e && e.data ? (JSON.parse(e.data).error || 'SSE 连接中断/失败') : 'SSE 连接中断/失败';
+            rawAnswerText += `\n\n（错误：${msg}）`;
+            renderAnswerWithImages(answerEl, rawAnswerText, []);
+          }catch(_){
+            rawAnswerText += `\n\n（错误：SSE 连接中断/失败）`;
+            renderAnswerWithImages(answerEl, rawAnswerText, []);
+          }
+          es.close();
+          sendBtn.disabled = false;
+        });
+      }catch(e){
+        const bubble = botMsgEl.querySelector('.bubble');
+        const progress = botMsgEl.querySelector('details.progress');
+        const typing = botMsgEl.querySelector('.typing');
+        if(typing) typing.remove();
+        bubble.innerHTML = `请求失败：${escapeHtml(e.message || e)}\n\n` + progress.outerHTML;
+        sendBtn.disabled = false;
+      }
+    }
+
+    sendBtn.addEventListener('click', onSend);
+    inputEl.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter' && !e.shiftKey){
+        e.preventDefault();
+        onSend();
+      }
+    });
+    btnClear.addEventListener('click', async () => {
+      if(!confirm('确定要清空当前会话的历史记录吗？这将无法恢复。')) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/history/${sessionId}`, { method: 'DELETE' });
+        if(!res.ok) {
+           console.error("Failed to clear history backend, status:", res.status);
+           alert('服务端清空失败，仅清空本地显示');
+        }
+      } catch(e) {
+        console.error("Failed to clear history backend", e);
+        alert('服务端清空失败，仅清空本地显示');
+      }
+
+      // 清空除首条欢迎消息外的内容
+      const nodes = Array.from(chatEl.querySelectorAll('.msg'));
+      for(let i=1;i<nodes.length;i++) nodes[i].remove();
+      scrollToBottom();
+    });
+
+    apiHealth();
+    setInterval(apiHealth, 5000);
+    loadHistory();
+    setTimeout(() => inputEl.focus(), 200);
+  </script>
+</body>
+</html>

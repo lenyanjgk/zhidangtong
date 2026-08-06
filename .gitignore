@@ -1,0 +1,21 @@
+# 环境与密钥
+.env
+# 虚拟环境
+.venv/
+list/
+# IDE
+.idea/
+# AI 工具本地状态
+.claude/
+.spec-workflow/
+.playwright-mcp/
+# 运行产物
+logs/
+output/
+temp-files/
+__pycache__/
+*.pyc
+# 大文件 / 第三方资料（按需保留自写文档）
+file/*.whl
+file/*.zip
+doc/
